@@ -1,0 +1,17 @@
+[project]
+name = "mlops-nyc"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "lokes", email = "lokeshwar.nelvai@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+mlops-nyc = "mlops_nyc:main"
+
+[build-system]
+requires = ["uv_build>=0.13.17,<0.14.0"]
+build-backend = "uv_build"
