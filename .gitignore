@@ -8,3 +8,16 @@ wheels/
 
 # Virtual environments
 .venv
+
+#IDE
+.vscode/
+.ruff_cache
+project structure.txt
+
+#Env
+.env
+mlflow.db
+mlflow.db-shm
+mlflow.db-wal
+mlartifacts/
+mlruns/
