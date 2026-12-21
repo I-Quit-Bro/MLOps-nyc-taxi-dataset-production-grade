@@ -7,7 +7,57 @@ authors = [
     { name = "lokes", email = "lokeshwar.nelvai@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "mlflow==2.18.0",
+    "numpy==1.26.4",
+    "pandas==2.2.3",
+    "scikit-learn==1.5.2",
+    "scipy==1.13.1",
+    "duckdb==1.0.0",
+    "pyarrow==18.1.0",
+    "lightgbm==4.5.0",
+    "xgboost==2.0.3",
+    "prophet==1.1.6",
+    "cmdstanpy==1.2.0",
+    "holidays==0.62",
+    "meteostat==1.6.5",
+    "evidently==0.4.37",
+    "prometheus-client==0.21.0",
+    "fastapi==0.115.6",
+    "uvicorn==0.32.1",
+    "pydantic==2.10.3",
+    "python-dotenv==1.0.1",
+    "pyyaml==6.0.2",
+    "requests==2.32.5",
+    "tqdm==4.66.5",
+    "psutil==5.9.8",
+]
+
+[dependency-groups]
+test = [
+    "pytest>=8.0.0,<9.0.0",
+    "pytest-asyncio>=0.21.0",
+    "pytest-cov>=4.1.0",
+    "pytest-mock>=3.12.0",
+    "pytest-timeout>=2.2.0",
+    "pytest-xdist>=3.5.0",
+    "pytest-html>=4.1.0",
+    "pytest-json-report>=1.5.0",
+    "httpx>=0.25.0",
+    "starlette>=0.28.0",
+    "locust>=2.17.0",
+    "docker>=7.0.0",
+    "responses>=0.24.0",
+    "freezegun>=1.4.0",
+    "faker>=19.0.0",
+    "parameterized>=0.9.0",
+    "coverage[toml]>=7.3.0",
+    "memory-profiler>=0.61.0",
+    "py-spy>=0.3.14",
+    "mypy>=1.7.0",
+    "types-requests>=2.31.0",
+    "types-PyYAML>=6.0.12",
+]
 
 [project.scripts]
 mlops-nyc = "mlops_nyc:main"

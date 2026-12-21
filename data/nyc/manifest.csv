@@ -1,0 +1,6 @@
+month,source,url,bytes
+2025-07,yellow,https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2025-07.parquet,66943728
+2025-07,green,https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2025-07.parquet,1188380
+2025-06,yellow,https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2025-06.parquet,73542954
+2025-06,green,https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2025-06.parquet,1212934
+2025-05,yellow,https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2025-05.parquet,77837865

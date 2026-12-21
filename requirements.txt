@@ -1,0 +1,44 @@
+# Core training, feature engineering, and monitoring requirements
+# Source: nhonhoccode/MLOps-System-for-NYC-taxi-Demand-Forecasting (training/requirements.txt)
+
+# Core ML libraries
+mlflow==2.18.0
+numpy==1.26.4
+pandas==2.2.3
+scikit-learn==1.5.2
+scipy==1.13.1
+
+# Database and data processing
+duckdb==1.0.0
+pyarrow==18.1.0
+
+# ML models
+lightgbm==4.5.0
+xgboost==2.0.3
+
+# Time series and forecasting
+prophet==1.1.6
+cmdstanpy==1.2.0
+holidays==0.62
+meteostat==1.6.5
+
+# Monitoring and evaluation
+evidently==0.4.37
+prometheus-client==0.21.0
+
+# Web framework
+fastapi==0.115.6
+uvicorn==0.32.1
+
+# Utilities
+python-dotenv==1.0.1
+pyyaml==6.0.2
+requests==2.32.5
+tqdm==4.66.5
+psutil==5.9.8
+
+# Orchestration (optional - install in a separate environment/container)
+# Prefect 2.14.21 pins an older FastAPI/Starlette version that conflicts with fastapi==0.115.6.
+# If installing Prefect here, remove or comment out fastapi==0.115.6 first:
+# griffe>=0.43,<1.0
+# prefect==2.14.21
