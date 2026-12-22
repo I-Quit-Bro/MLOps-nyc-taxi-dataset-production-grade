@@ -28,6 +28,4 @@ mlflow-policy.yml
 ####
 requirements-serving.txt
 requirements-test.txt
-artifacts/
-mlflow-policy.yml
-data/
+
