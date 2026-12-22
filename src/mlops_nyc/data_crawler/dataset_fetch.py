@@ -168,7 +168,7 @@ def main():
         choices=list(DATASET_PREFIX.keys()),
     )
     ap.add_argument("--target-gb", type=float, default=10.0)
-    ap.add_argument("--out", type=Path, default=Path("data/nyc"))
+    ap.add_argument("--out", type=Path, default=Path("data/raw/nyc"))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument(
         "--start", type=str, default=None, help="YYYY-MM (default: this month, UTC)"
