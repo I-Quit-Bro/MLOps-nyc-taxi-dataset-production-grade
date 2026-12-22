@@ -21,3 +21,10 @@ mlflow.db-shm
 mlflow.db-wal
 mlartifacts/
 mlruns/
+data/
+artifacts/
+mlflow-policy.yml
+
+####
+requirements-serving.txt
+requirements-test.txt
