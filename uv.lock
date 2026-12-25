@@ -1923,7 +1923,7 @@ requires-dist = [
     { name = "cmdstanpy", specifier = "==1.2.0" },
     { name = "duckdb", specifier = ">=1.2.0,<2.0.0" },
     { name = "evidently", specifier = "==0.4.37" },
-    { name = "fastapi", specifier = "==0.115.6" },
+    { name = "fastapi", specifier = ">=0.115.0" },
     { name = "folium", specifier = ">=1.0.0" },
     { name = "holidays", specifier = ">=0.40" },
     { name = "ipywidgets", specifier = ">=8.1.9" },
@@ -1943,7 +1943,7 @@ requires-dist = [
     { name = "prophet", specifier = ">=1.1.6" },
     { name = "psutil", specifier = "==5.9.8" },
     { name = "pyarrow", specifier = ">=14.0.0" },
-    { name = "pydantic", specifier = "==2.10.3" },
+    { name = "pydantic", specifier = ">=2.7.0" },
     { name = "python-dotenv", specifier = ">=1.0.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "requests", specifier = ">=2.31.0" },
@@ -1953,7 +1953,7 @@ requires-dist = [
     { name = "setuptools", specifier = "<81" },
     { name = "sqlalchemy", specifier = ">=2.0.32" },
     { name = "tqdm", specifier = "==4.66.5" },
-    { name = "uvicorn", specifier = "==0.32.1" },
+    { name = "uvicorn", specifier = ">=0.30.0" },
     { name = "xgboost", specifier = ">=2.1.0" },
 ]
 
