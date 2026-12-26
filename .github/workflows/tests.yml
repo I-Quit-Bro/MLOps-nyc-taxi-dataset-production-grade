@@ -1,37 +1,41 @@
 name: Tests
 
-permissions:
-  contents: read
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pytest:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
-          fetch-depth: 0
+      - name: Checkout repository (SHA-256)
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin "${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}"
+          git checkout FETCH_HEAD
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
+          cache-dependency-path: tests/requirements.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest pandas evidently
-          # If you have a requirements.txt or pyproject.toml, install it here:
-          # pip install -r requirements.txt
+          pip install -r tests/requirements.txt
 
       - name: Run tests
         run: pytest -v
