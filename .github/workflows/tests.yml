@@ -25,17 +25,18 @@ jobs:
           git fetch --depth=1 origin "${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}"
           git checkout FETCH_HEAD
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: tests/requirements.txt
+          enable-cache: true
+          cache-dependency-glob: "**/requirements.txt"
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r tests/requirements.txt
+          uv venv
+          uv pip install -r tests/requirements.txt
+          uv pip install -r src/mlops_nyc/serving/requirements.txt
 
       - name: Run tests
         run: pytest -v
