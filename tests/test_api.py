@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
-from src.mlops_nyc.serving import app
+from mlops_nyc.serving.api import app
 
 client = TestClient(app)
 
