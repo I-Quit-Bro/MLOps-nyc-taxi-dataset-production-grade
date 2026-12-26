@@ -84,3 +84,6 @@ mlops-nyc = "mlops_nyc:main"
 [build-system]
 requires = ["uv_build>=0.13.17,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "src/mlops_nyc/serving", "src/mlops_nyc/nyc_taxi_flow"]

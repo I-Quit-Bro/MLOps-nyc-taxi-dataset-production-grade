@@ -39,4 +39,4 @@ jobs:
           uv pip install -r src/mlops_nyc/serving/requirements.txt
 
       - name: Run tests
-        run: pytest -v
+        run: .venv/bin/python -m pytest -v
