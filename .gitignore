@@ -1,0 +1,31 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+#IDE
+.vscode/
+.ruff_cache
+project structure.txt
+
+#Env
+.env
+mlflow.db
+mlflow.db-shm
+mlflow.db-wal
+mlartifacts/
+mlruns/
+data/
+artifacts/
+mlflow-policy.yml
+
+####
+requirements-serving.txt
+requirements-test.txt
+

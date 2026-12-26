@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NYC Taxi Pulse · Demand Forecast</title>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚕</text></svg>" />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --pred: #f97316;
+      --ok: #16a34a;
+      --warn: #dc2626;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: 20px;
+      margin: 0;
+      font-weight: 650;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 2px;
+    }
+
+    .bar-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+
+    .dot.off {
+      background: var(--warn);
+    }
+
+    button,
+    .link-btn {
+      font: inherit;
+      font-size: 13px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    button:hover,
+    .link-btn:hover {
+      filter: brightness(0.97);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .kpi {
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+
+    .kpi .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--muted);
+    }
+
+    .kpi .val {
+      font-size: 20px;
+      font-weight: 650;
+      margin-top: 3px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    select,
+    input,
+    textarea {
+      font: inherit;
+      font-size: 13px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+    }
+
+    .chart-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    svg.chart {
+      width: 100%;
+      height: 260px;
+      display: block;
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 3px;
+      vertical-align: middle;
+      margin-right: 5px;
+      border-radius: 2px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th,
+    td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: var(--bg);
+    }
+
+    .msg {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .msg.err {
+      color: var(--warn);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .result-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>NYC Taxi Demand — Forecast UI</h1>
+        <div class="sub" id="champSub">Loading @champion metadata…</div>
+      </div>
+      <div class="bar-actions">
+        <span class="badge"><span class="dot off" id="statusDot"></span><span id="statusText">Checking…</span></span>
+        <button id="reloadBtn" title="Reload champion model from disk">Reload Champion</button>
+        <a class="link-btn" href="/docs" target="_blank">API Docs</a>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="zone">Zone Backtest</button>
+      <button class="tab" data-tab="future">Future Forecast</button>
+      <button class="tab" data-tab="json">JSON Predict</button>
+    </div>
+
+    <!-- TAB 1: ZONE BACKTEST -->
+    <section id="tab-zone" class="card">
+      <div class="controls">
+        <label class="field">Zone
+          <select id="zoneSel" style="min-width:240px"></select>
+        </label>
+        <label class="field">Year
+          <select id="yearSel"></select>
+        </label>
+        <label class="field">Month
+          <select id="monthSel"></select>
+        </label>
+        <label class="field">Window
+          <select id="limitSel">
+            <option value="96">Last 24h (96 slots)</option>
+            <option value="192" selected>Last 48h (192 slots)</option>
+            <option value="672">Last 7 days (672 slots)</option>
+            <option value="2976">Full month</option>
+          </select>
+        </label>
+        <button class="primary" id="runZoneBtn">Predict</button>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="label">WAPE</div>
+          <div class="val" id="kWape">—</div>
+        </div>
+        <div class="kpi">
+          <div class="label">RMSE</div>
+          <div class="val" id="kRmse">—</div>
+        </div>
+        <div class="kpi">
+          <div class="label">MAE</div>
+          <div class="val" id="kMae">—</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Champion Holdout WAPE</div>
+          <div class="val" id="kChamp">—</div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><span class="swatch" style="background:#2563eb"></span>Actual pickups</span>
+        <span><span class="swatch" style="background:#f97316"></span>Predicted pickups</span>
+      </div>
+      <div class="chart-wrap">
+        <svg id="chart" class="chart" viewBox="0 0 960 260" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="msg" id="zoneMsg"></div>
+
+      <div style="margin-top:12px; max-height:240px; overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp (15m)</th>
+              <th>Actual</th>
+              <th>Predicted</th>
+              <th>Error</th>
+            </tr>
+          </thead>
+          <tbody id="zoneTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: FUTURE FORECAST -->
+    <section id="tab-future" class="card hidden">
+      <div class="controls">
+        <label class="field">Zone
+          <select id="fZoneSel" style="min-width:240px"></select>
+        </label>
+        <label class="field">Start Date
+          <input id="fStart" type="date" />
+        </label>
+        <label class="field">Horizon
+          <select id="fDays">
+            <option value="1">1 day (96 slots)</option>
+            <option value="3">3 days (288 slots)</option>
+            <option value="7" selected>7 days (672 slots)</option>
+            <option value="14">14 days (1,344 slots)</option>
+          </select>
+        </label>
+        <button class="primary" id="runFutureBtn">Forecast Future</button>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="label">Total Expected Pickups</div>
+          <div class="val" id="fTotal">—</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Avg / 15 min</div>
+          <div class="val" id="fAvg">—</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Peak / 15 min</div>
+          <div class="val" id="fPeak">—</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Peak Time</div>
+          <div class="val" id="fPeakTs" style="font-size:14px;">—</div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><span class="swatch" style="background:#f97316"></span>Forecasted pickups (8-week weekday/time
+          climatology)</span>
+      </div>
+      <div class="chart-wrap">
+        <svg id="fChart" class="chart" viewBox="0 0 960 260" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="msg" id="fMsg"></div>
+
+      <div style="margin-top:12px; max-height:240px; overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Future Timestamp (15m)</th>
+              <th>Forecast Pickups</th>
+            </tr>
+          </thead>
+          <tbody id="fTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: JSON PREDICT -->
+    <section id="tab-json" class="card hidden">
+      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <button id="sampleBtn">Load Real Sample Row</button>
+        <button class="primary" id="predictJsonBtn">Run POST /predict</button>
+      </div>
+      <textarea id="jsonInput" placeholder='{"records": [...]}'></textarea>
+      <div id="jsonResult"></div>
+    </section>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let monthsByYear = {};
+
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const t = btn.dataset.tab;
+        $('tab-zone').classList.toggle('hidden', t !== 'zone');
+        $('tab-future').classList.toggle('hidden', t !== 'future');
+        $('tab-json').classList.toggle('hidden', t !== 'json');
+      });
+    });
+
+    async function loadHealth() {
+      const res = await fetch('/health');
+      const data = await res.json();
+      if (data.status === 'ok') {
+        const c = data.champion;
+        $('statusDot').classList.remove('off');
+        $('statusText').textContent = `${c.flavor.toUpperCase()} · live`;
+        const w = c.holdout_wape != null ? `${Number(c.holdout_wape).toFixed(2)}%` : '—';
+        const nw = c.naive_15m_wape != null ? `${Number(c.naive_15m_wape).toFixed(2)}%` : '—';
+        $('champSub').textContent = `@champion: ${c.run} · Holdout WAPE ${w} vs naive_15m ${nw} · ${c.n_features} features · ${data.source || 'local'}`;
+        $('kChamp').textContent = w;
+      } else {
+        $('statusDot').classList.add('off');
+        $('statusText').textContent = 'No model loaded';
+        $('champSub').textContent = 'Run promote.py to create artifacts/models/champion.json, then click Reload Champion.';
+      }
+    }
+
+    async function loadMeta() {
+      const [zRes, aRes] = await Promise.all([fetch('/zones'), fetch('/available')]);
+      if (zRes.ok) {
+        const zones = await zRes.json();
+        const opts = zones
+          .map(z => `<option value="${z.id}" ${z.id === 161 ? 'selected' : ''}>${z.id} — ${z.zone} (${z.borough})</option>`)
+          .join('');
+        $('zoneSel').innerHTML = opts;
+        $('fZoneSel').innerHTML = opts;
+      }
+      if (aRes.ok) {
+        const avail = await aRes.json();
+        monthsByYear = avail.months_by_year || {};
+        const years = avail.years || [];
+        $('yearSel').innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+        if (years.length) $('yearSel').value = years[years.length - 1];
+        if (avail.default_future_start) $('fStart').value = avail.default_future_start;
+        populateMonths();
+      }
+    }
+
+    function populateMonths() {
+      const y = $('yearSel').value;
+      const ms = monthsByYear[y] || [];
+      $('monthSel').innerHTML = ms.map(m => `<option value="${m}">${String(m).padStart(2, '0')}</option>`).join('');
+      if (ms.length) $('monthSel').value = ms[ms.length - 1];
+    }
+
+    function drawChart(svgId, series, showActual) {
+      const svg = $(svgId);
+      if (!series.length) { svg.innerHTML = ''; return; }
+      const W = 960, H = 260, padL = 42, padR = 12, padT = 12, padB = 24;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const vals = showActual ? series.flatMap(d => [d.y_true, d.y_pred]) : series.map(d => d.y_pred);
+      const maxY = Math.max(1, ...vals) * 1.08;
+      const x = i => padL + (series.length === 1 ? plotW / 2 : (i / (series.length - 1)) * plotW);
+      const y = v => padT + plotH - (v / maxY) * plotH;
+      const pathOf = key => series.map((d, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(' ');
+
+      let grid = '';
+      for (let g = 0; g <= 4; g++) {
+        const val = (maxY * g) / 4;
+        const gy = y(val).toFixed(1);
+        grid += `<line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="#e5e7eb" stroke-width="1"/>`;
+        grid += `<text x="${padL - 6}" y="${Number(gy) + 4}" text-anchor="end" font-size="10" fill="#6b7280">${maxY < 10 ? val.toFixed(1) : val.toFixed(0)}</text>`;
+      }
+      const firstTs = series[0].ts.slice(0, 16);
+      const lastTs = series[series.length - 1].ts.slice(0, 16);
+      svg.innerHTML = `
+        ${grid}
+        ${showActual ? `<path d="${pathOf('y_true')}" fill="none" stroke="#2563eb" stroke-width="2" />` : ''}
+        <path d="${pathOf('y_pred')}" fill="none" stroke="#f97316" stroke-width="2" ${showActual ? 'stroke-dasharray="5,3"' : ''} />
+        <text x="${padL}" y="${H - 6}" font-size="10" fill="#6b7280">${firstTs}</text>
+        <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-size="10" fill="#6b7280">${lastTs}</text>
+      `;
+    }
+
+    async function runZonePredict() {
+      const zone = $('zoneSel').value;
+      const year = $('yearSel').value;
+      const month = $('monthSel').value;
+      const limit = $('limitSel').value;
+      $('zoneMsg').className = 'msg';
+      $('zoneMsg').textContent = 'Running prediction…';
+      const res = await fetch(`/predict/zone?zone=${zone}&year=${year}&month=${month}&limit=${limit}`);
+      const data = await res.json();
+      if (!res.ok) {
+        $('zoneMsg').className = 'msg err';
+        $('zoneMsg').textContent = data.detail || 'Prediction failed';
+        return;
+      }
+      $('kWape').textContent = data.metrics.wape != null ? `${data.metrics.wape.toFixed(2)}%` : '—';
+      $('kRmse').textContent = data.metrics.rmse != null ? data.metrics.rmse.toFixed(2) : '—';
+      $('kMae').textContent = data.metrics.mae != null ? data.metrics.mae.toFixed(2) : '—';
+      drawChart('chart', data.series, true);
+      $('zoneMsg').textContent = `Showing ${data.n_rows} slots · model: ${data.model}`;
+      $('zoneTable').innerHTML = data.series.slice(-40).reverse().map(d =>
+        `<tr><td>${d.ts.slice(0, 19)}</td><td>${d.y_true}</td><td>${d.y_pred.toFixed(2)}</td><td>${(d.y_true - d.y_pred).toFixed(2)}</td></tr>`
+      ).join('');
+    }
+
+    async function runFutureForecast() {
+      const zone = $('fZoneSel').value;
+      const start = $('fStart').value;
+      const days = $('fDays').value;
+      $('fMsg').className = 'msg';
+      $('fMsg').textContent = 'Forecasting future slots…';
+      const q = new URLSearchParams({ zone, days });
+      if (start) q.set('start', start);
+      const res = await fetch(`/predict/future?${q.toString()}`);
+      const data = await res.json();
+      if (!res.ok) {
+        $('fMsg').className = 'msg err';
+        $('fMsg').textContent = data.detail || 'Forecast failed';
+        return;
+      }
+      $('fTotal').textContent = data.summary.total_expected_pickups.toLocaleString();
+      $('fAvg').textContent = data.summary.avg_per_15m.toFixed(2);
+      $('fPeak').textContent = data.summary.peak_pickups.toFixed(2);
+      $('fPeakTs').textContent = data.summary.peak_ts.slice(0, 16);
+      drawChart('fChart', data.series, false);
+      $('fMsg').textContent = `${data.n_slots} future slots from ${data.start.slice(0, 16)} · method: ${data.method} (history through ${data.history_end.slice(0, 16)})`;
+      $('fTable').innerHTML = data.series.slice(0, 96).map(d =>
+        `<tr><td>${d.ts.slice(0, 19)}</td><td>${d.y_pred.toFixed(2)}</td></tr>`
+      ).join('');
+    }
+
+    async function loadSample() {
+      const zone = $('zoneSel').value || 161;
+      const year = $('yearSel').value || 2025;
+      const month = $('monthSel').value || 12;
+      const res = await fetch(`/sample?zone=${zone}&year=${year}&month=${month}`);
+      const data = await res.json();
+      if (!res.ok) {
+        $('jsonResult').innerHTML = `<div class="msg err">${data.detail || 'Could not load sample'}</div>`;
+        return;
+      }
+      $('jsonInput').value = JSON.stringify({ records: data.records }, null, 2);
+      $('jsonResult').innerHTML = `<div class="msg">Loaded sample row from ${data.ts} (actual pickups: <b>${data.actual_pickups}</b>)</div>`;
+    }
+
+    async function predictJson() {
+      let payload;
+      try { payload = JSON.parse($('jsonInput').value); }
+      catch (e) { $('jsonResult').innerHTML = `<div class="msg err">Invalid JSON: ${e.message}</div>`; return; }
+      const res = await fetch('/predict', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        $('jsonResult').innerHTML = `<div class="msg err">${data.detail || 'Prediction failed'}</div>`;
+        return;
+      }
+      $('jsonResult').innerHTML = `<div class="result-box"><b>Predicted pickups:</b> ${data.predictions.join(', ')} <span style="color:#6b7280;font-size:12px;">(${data.model})</span></div>`;
+    }
+
+    $('yearSel').addEventListener('change', populateMonths);
+    $('runZoneBtn').addEventListener('click', runZonePredict);
+    $('runFutureBtn').addEventListener('click', runFutureForecast);
+    $('sampleBtn').addEventListener('click', loadSample);
+    $('predictJsonBtn').addEventListener('click', predictJson);
+    $('reloadBtn').addEventListener('click', async () => {
+      const res = await fetch('/reload', { method: 'POST' });
+      if (!res.ok) {
+        const d = await res.json();
+        $('champSub').textContent = `Reload failed: ${d.detail}`;
+      }
+      await loadHealth();
+    });
+
+    (async () => {
+      await loadHealth();
+      await loadMeta();
+      if ($('yearSel').value && $('monthSel').value) await runZonePredict();
+    })();
+  </script>
+</body>
+
+</html>

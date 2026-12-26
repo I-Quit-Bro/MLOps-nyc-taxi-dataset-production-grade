@@ -1,0 +1,27 @@
+# Data processing & storage
+duckdb>=1.2.0,<2.0.0
+pandas>=2.2.0,<3.0.0
+numpy>=1.24.0
+pyarrow>=14.0.0
+pyyaml>=6.0
+
+# External data & feature engineering
+requests>=2.31.0
+holidays>=0.40
+prophet>=1.1.6
+python-dotenv>=1.0.0
+
+# Machine learning & hyperparameter tuning
+lightgbm>=4.5.0
+xgboost>=2.1.0
+catboost>=1.2.5
+optuna>=3.5.0
+
+# Data & model drift monitoring
+evidently>=0.7.0
+
+# Workflow orchestration
+prefect>=3.0.0
+
+# Experiment tracking & model registry
+mlflow>=3.19.0

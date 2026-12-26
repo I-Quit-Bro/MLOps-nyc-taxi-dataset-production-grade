@@ -1,0 +1,10 @@
+# Data loading
+duckdb>=1.2.0,<2.0.0
+pandas>=2.2.0,<3.0.0
+numpy>=1.24.0
+pyarrow>=14.0.0
+pyyaml>=6.0
+
+# Optional: custom metrics / alerts
+prometheus-client>=0.20.0
+requests>=2.31.0
