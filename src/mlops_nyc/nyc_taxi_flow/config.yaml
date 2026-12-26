@@ -31,8 +31,13 @@ mlflow:
 monitor:
   wape_alert_pct: 28.0
   drift_z_threshold: 0.5
+  drift_mode: yoy
+  drift_ref_years: [2022, 2023, 2024]
+  drift_ref_year: 2024
   drift_ref_months: 3
   drift_ref_cap: 250000
+  drift_cur_cap: 100000
+  drift_share_threshold: 0.7
 
 # Define each candidate ONCE — tuned overrides live in artifacts/models/tuned/<candidate>.json
 candidates:
@@ -118,7 +123,7 @@ candidates:
     params:
       loss_function: "Tweedie:variance_power=1.3"
       eval_metric: RMSE
-      task_type: CPU
+      task_type: GPU
       learning_rate: 0.05
       depth: 8
       l2_leaf_reg: 3.0
