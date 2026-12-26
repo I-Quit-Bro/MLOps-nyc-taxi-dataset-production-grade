@@ -25,3 +25,4 @@ prefect>=3.0.0
 
 # Experiment tracking & model registry
 mlflow>=3.19.0
+boto3>=1.35.0
