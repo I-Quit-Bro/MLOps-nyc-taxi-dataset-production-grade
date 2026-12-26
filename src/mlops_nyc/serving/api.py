@@ -5,6 +5,8 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import Counter, Gauge
+from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
 
 from service import ForecastService
@@ -14,24 +16,49 @@ STATIC_DIR = HERE / "static"
 
 service = ForecastService()
 
+# Custom Prometheus metrics
+CHAMPION_LOADED = Gauge("champion_model_loaded", "1 if champion model is loaded, 0 otherwise")
+CHAMPION_HOLDOUT_WAPE = Gauge("champion_holdout_wape", "Holdout WAPE (%) of the loaded champion")
+PREDICTIONS_TOTAL = Counter(
+    "taxi_predictions_total",
+    "Total number of forecast rows/slots returned",
+    ["endpoint"],
+)
+
+
+def _sync_champion_gauges():
+    if service.meta is not None and service.model is not None:
+        CHAMPION_LOADED.set(1)
+        wape = service.meta.get("holdout_wape")
+        if wape is None:
+            wape = service.meta.get("holdout", {}).get("wape")
+        if wape is not None:
+            CHAMPION_HOLDOUT_WAPE.set(float(wape))
+    else:
+        CHAMPION_LOADED.set(0)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
         meta = service.load_champion()
-        print(f"Loaded champion: {meta['run']} ({meta['flavor']})")
+        print(f"Loaded champion: {meta['run']} ({meta['flavor']}) from {service.source}")
     except Exception as exc:
         print(f"[Warning] Champion not loaded on startup: {exc}")
+    _sync_champion_gauges()
     yield
     service.close()
 
 
 app = FastAPI(
     title="NYC Taxi Demand Forecast API",
-    version="1.1.0",
+    version="1.2.0",
     lifespan=lifespan,
 )
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+# Exposes GET /metrics with HTTP request count, status codes, and latency histograms
+Instrumentator().instrument(app).expose(app, endpoint="/metrics")
 
 
 class PredictRequest(BaseModel):
@@ -45,6 +72,7 @@ def index():
 
 @app.get("/health")
 def health():
+    _sync_champion_gauges()
     return service.health()
 
 
@@ -52,8 +80,15 @@ def health():
 def reload_champion():
     try:
         meta = service.load_champion()
-        return {"status": "reloaded", "run": meta.get("run"), "flavor": meta.get("flavor")}
+        _sync_champion_gauges()
+        return {
+            "status": "reloaded",
+            "source": service.source,
+            "run": meta.get("run"),
+            "flavor": meta.get("flavor"),
+        }
     except Exception as exc:
+        CHAMPION_LOADED.set(0)
         raise HTTPException(status_code=500, detail=str(exc))
 
 
@@ -76,7 +111,9 @@ def available_periods():
 @app.post("/predict")
 def predict(req: PredictRequest):
     try:
-        return service.predict_records(req.records)
+        res = service.predict_records(req.records)
+        PREDICTIONS_TOTAL.labels(endpoint="predict").inc(len(res["predictions"]))
+        return res
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except Exception as exc:
@@ -91,7 +128,9 @@ def predict_zone(
     limit: int = Query(192, ge=16, le=3000),
 ):
     try:
-        return service.predict_zone_history(zone=zone, year=year, month=month, limit=limit)
+        res = service.predict_zone_history(zone=zone, year=year, month=month, limit=limit)
+        PREDICTIONS_TOTAL.labels(endpoint="predict_zone").inc(res["n_rows"])
+        return res
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:
@@ -106,9 +145,11 @@ def predict_future(
     lookback_weeks: int = Query(8, ge=1, le=12),
 ):
     try:
-        return service.predict_future(
+        res = service.predict_future(
             zone=zone, start=start or None, days=days, lookback_weeks=lookback_weeks
         )
+        PREDICTIONS_TOTAL.labels(endpoint="predict_future").inc(res["n_slots"])
+        return res
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:

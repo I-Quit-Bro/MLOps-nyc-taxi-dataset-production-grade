@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -23,14 +24,16 @@ from utils import (
     predict as model_predict,
     sql_list,
 )
+from utils import predict as model_predict
 
 
 class ForecastService:
-    """Service layer isolating model loading, historical eval, and future forecasting from FastAPI."""
+    """Service layer isolating model loading (MLflow Registry or local), backtest, and future forecasting."""
 
     def __init__(self):
         self.meta: dict[str, Any] | None = None
         self.model: Any = None
+        self.source: str = "none"
         self.paths: dict[str, Path] = {}
         self.con = None
 
@@ -46,11 +49,43 @@ class ForecastService:
         if self.con is None:
             self.con = connect_duckdb(self.paths["TMP"])
 
-    def load_champion(self) -> dict[str, Any]:
-        cfg = load_config()
-        self.paths = get_paths(cfg)
-        self._ensure_con()
+    def _load_from_mlflow(self, cfg: dict) -> tuple[Any, dict[str, Any]]:
+        import mlflow
 
+        m_cfg = cfg["mlflow"]
+        uri = os.getenv("MLFLOW_TRACKING_URI", m_cfg["tracking_uri"])
+        model_name = os.getenv("MLFLOW_MODEL_NAME", m_cfg["registered_model_name"])
+        alias = os.getenv("MLFLOW_MODEL_ALIAS", "champion")
+
+        mlflow.set_tracking_uri(uri)
+        client = mlflow.MlflowClient()
+        mv = client.get_model_version_by_alias(model_name, alias)
+        run = client.get_run(mv.run_id)
+        model_uri = f"models:/{model_name}@{alias}"
+
+        # Load local companion metadata if present for features list, else read logged model_spec.json
+        local_meta = self.paths["MODELS"] / "champion.json"
+        if local_meta.exists():
+            meta = json.loads(local_meta.read_text(encoding="utf-8"))
+        else:
+            meta = {}
+
+        flavor = meta.get("flavor") or run.data.tags.get("library") or "xgb"
+        if flavor == "lgb":
+            model = mlflow.lightgbm.load_model(model_uri)
+        elif flavor == "cat":
+            model = mlflow.catboost.load_model(model_uri)
+        else:
+            model = mlflow.xgboost.load_model(model_uri)
+
+        meta.setdefault("run", run.info.run_name)
+        meta.setdefault("flavor", flavor)
+        meta.setdefault("model_file", model_uri)
+        meta.setdefault("holdout_wape", run.data.metrics.get("holdout_wape"))
+        self.source = f"mlflow:{model_uri} (v{mv.version})"
+        return model, meta
+
+    def _load_from_local(self) -> tuple[Any, dict[str, Any]]:
         meta_path = self.paths["MODELS"] / "champion.json"
         if not meta_path.exists():
             raise FileNotFoundError(
@@ -80,6 +115,26 @@ class ForecastService:
         else:
             raise ValueError(f"Unsupported model flavor in champion.json: {flavor}")
 
+        self.source = f"local:{model_path.name}"
+        return model, meta
+
+    def load_champion(self) -> dict[str, Any]:
+        cfg = load_config()
+        self.paths = get_paths(cfg)
+        self._ensure_con()
+
+        prefer_mlflow = os.getenv("USE_MLFLOW", "false").lower() in ("1", "true", "yes")
+        if prefer_mlflow:
+            try:
+                model, meta = self._load_from_mlflow(cfg)
+            except Exception as exc:
+                print(
+                    f"[Warning] MLflow load failed ({exc}); falling back to local disk."
+                )
+                model, meta = self._load_from_local()
+        else:
+            model, meta = self._load_from_local()
+
         self.meta = meta
         self.model = model
         return meta
@@ -90,10 +145,15 @@ class ForecastService:
 
     def health(self) -> dict[str, Any]:
         if self.meta is None or self.model is None:
-            return {"status": "no_model_loaded", "champion": None}
+            return {
+                "status": "no_model_loaded",
+                "source": self.source,
+                "champion": None,
+            }
         m = self.meta
         return {
             "status": "ok",
+            "source": self.source,
             "champion": {
                 "run": m.get("run"),
                 "candidate": m.get("candidate"),
@@ -117,7 +177,11 @@ class ForecastService:
             df["LocationID"] = df["LocationID"].astype(int)
             df = df[df["LocationID"].between(1, 263)].sort_values("LocationID")
             return [
-                {"id": int(r.LocationID), "borough": str(r.Borough), "zone": str(r.Zone)}
+                {
+                    "id": int(r.LocationID),
+                    "borough": str(r.Borough),
+                    "zone": str(r.Zone),
+                }
                 for r in df.itertuples()
             ]
         return [{"id": i, "borough": "NYC", "zone": f"Zone {i}"} for i in range(1, 264)]
@@ -150,6 +214,7 @@ class ForecastService:
         return {
             "model": self.meta.get("run"),
             "flavor": self.meta.get("flavor"),
+            "source": self.source,
             "predictions": [round(float(p), 3) for p in preds],
         }
 
@@ -174,7 +239,9 @@ class ForecastService:
             f"WHERE PULocationID={int(zone)} ORDER BY ts_15m"
         ).df()
         if df.empty:
-            raise FileNotFoundError(f"No rows found for zone {zone} in {year}-{month:02d}")
+            raise FileNotFoundError(
+                f"No rows found for zone {zone} in {year}-{month:02d}"
+            )
 
         df = df.tail(limit).reset_index(drop=True)
         X = df[feats].to_numpy(dtype=np.float32)
@@ -182,14 +249,20 @@ class ForecastService:
         y_pred = model_predict(self.meta["flavor"], self.model, feats, X)
         scores = metrics(y_true, y_pred)
 
+        # Sanitize inf/-inf/nan (e.g., all-zero quiet zones like Jamaica Bay) for strict JSON
+        safe_metrics = {
+            k: (round(float(v), 3) if np.isfinite(v) else None)
+            for k, v in scores.items()
+        }
+
         return {
             "model": self.meta.get("run"),
+            "source": self.source,
             "zone": zone,
             "year": year,
             "month": month,
             "n_rows": len(df),
-            # "metrics": {k: round(float(v), 3) for k, v in scores.items()},
-            "metrics": {k: (round(float(v), 3) if np.isfinite(v) else None) for k, v in scores.items()},
+            "metrics": safe_metrics,
             "series": [
                 {"ts": str(ts), "y_true": float(yt), "y_pred": round(float(yp), 2)}
                 for ts, yt, yp in zip(df["ts_15m"], y_true, y_pred)
@@ -211,7 +284,11 @@ class ForecastService:
         self._ensure_con()
 
         # Prefer ZON (matches notebook); fall back to FE if ZON isn't present
-        src_dir = self.paths["ZON"] if any(self.paths["ZON"].glob("*/*.parquet")) else self.paths["FE"]
+        src_dir = (
+            self.paths["ZON"]
+            if any(self.paths["ZON"].glob("*/*.parquet"))
+            else self.paths["FE"]
+        )
         months = get_available_months(src_dir)
         files = sql_list([part(src_dir, y, m) for y, m in months[-3:]])
 
@@ -220,10 +297,14 @@ class ForecastService:
             f"WHERE PULocationID={int(zone)} ORDER BY ts_15m"
         ).df()
         if hist.empty:
-            raise FileNotFoundError(f"No historical rows found for zone {zone} in {src_dir}")
+            raise FileNotFoundError(
+                f"No historical rows found for zone {zone} in {src_dir}"
+            )
 
         hist_end = pd.Timestamp(hist["ts_15m"].max())
-        hist = hist[hist["ts_15m"] > hist_end - pd.Timedelta(weeks=lookback_weeks)].copy()
+        hist = hist[
+            hist["ts_15m"] > hist_end - pd.Timedelta(weeks=lookback_weeks)
+        ].copy()
 
         hist["dow"] = hist["ts_15m"].dt.dayofweek
         hist["tod"] = hist["ts_15m"].dt.strftime("%H:%M")
@@ -234,7 +315,9 @@ class ForecastService:
             .reset_index()
         )
 
-        start_ts = pd.Timestamp(start) if start else (hist_end + pd.Timedelta(minutes=15))
+        start_ts = (
+            pd.Timestamp(start) if start else (hist_end + pd.Timedelta(minutes=15))
+        )
         fut = pd.DataFrame(
             {"ts_15m": pd.date_range(start_ts, periods=96 * days, freq="15min")}
         )

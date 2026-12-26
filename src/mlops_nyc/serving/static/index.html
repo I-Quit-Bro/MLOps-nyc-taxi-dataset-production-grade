@@ -4,7 +4,6 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <!-- <title>NYC Taxi Demand — Champion Forecast</title> -->
   <title>NYC Taxi Pulse · Demand Forecast</title>
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚕</text></svg>" />
@@ -457,7 +456,7 @@
         $('statusText').textContent = `${c.flavor.toUpperCase()} · live`;
         const w = c.holdout_wape != null ? `${Number(c.holdout_wape).toFixed(2)}%` : '—';
         const nw = c.naive_15m_wape != null ? `${Number(c.naive_15m_wape).toFixed(2)}%` : '—';
-        $('champSub').textContent = `@champion: ${c.run} · Holdout WAPE ${w} vs naive_15m ${nw} · ${c.n_features} features`;
+        $('champSub').textContent = `@champion: ${c.run} · Holdout WAPE ${w} vs naive_15m ${nw} · ${c.n_features} features · ${data.source || 'local'}`;
         $('kChamp').textContent = w;
       } else {
         $('statusDot').classList.add('off');
@@ -510,7 +509,7 @@
         const val = (maxY * g) / 4;
         const gy = y(val).toFixed(1);
         grid += `<line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="#e5e7eb" stroke-width="1"/>`;
-        grid += `<text x="${padL - 6}" y="${Number(gy) + 4}" text-anchor="end" font-size="10" fill="#6b7280">${val.toFixed(0)}</text>`;
+        grid += `<text x="${padL - 6}" y="${Number(gy) + 4}" text-anchor="end" font-size="10" fill="#6b7280">${maxY < 10 ? val.toFixed(1) : val.toFixed(0)}</text>`;
       }
       const firstTs = series[0].ts.slice(0, 16);
       const lastTs = series[series.length - 1].ts.slice(0, 16);

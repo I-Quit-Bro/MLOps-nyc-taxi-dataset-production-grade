@@ -1871,6 +1871,7 @@ dependencies = [
     { name = "pip" },
     { name = "prefect" },
     { name = "prometheus-client" },
+    { name = "prometheus-fastapi-instrumentator" },
     { name = "prophet" },
     { name = "psutil" },
     { name = "pyarrow" },
@@ -1922,7 +1923,7 @@ requires-dist = [
     { name = "catboost", specifier = ">=1.2.5" },
     { name = "cmdstanpy", specifier = "==1.2.0" },
     { name = "duckdb", specifier = ">=1.2.0,<2.0.0" },
-    { name = "evidently", specifier = "==0.4.37" },
+    { name = "evidently", specifier = ">=0.4.30" },
     { name = "fastapi", specifier = ">=0.115.0" },
     { name = "folium", specifier = ">=1.0.0" },
     { name = "holidays", specifier = ">=0.40" },
@@ -1931,7 +1932,7 @@ requires-dist = [
     { name = "jupyterlab-widgets", specifier = ">=3.0.17" },
     { name = "lightgbm", specifier = ">=4.5.0" },
     { name = "meteostat", specifier = "==1.6.5" },
-    { name = "mlflow", specifier = ">=3.19.0" },
+    { name = "mlflow", specifier = ">=3.0.0" },
     { name = "mlflow-tracing", specifier = ">=3.18.2" },
     { name = "numpy", specifier = ">=1.24.0" },
     { name = "optuna", specifier = ">=3.5.0" },
@@ -1939,7 +1940,8 @@ requires-dist = [
     { name = "perfect", specifier = ">=0.0.1" },
     { name = "pip", specifier = ">=26.3.1" },
     { name = "prefect", specifier = ">=3.0.0" },
-    { name = "prometheus-client", specifier = "==0.21.0" },
+    { name = "prometheus-client", specifier = ">=0.20.0" },
+    { name = "prometheus-fastapi-instrumentator", specifier = ">=7.0.0" },
     { name = "prophet", specifier = ">=1.1.6" },
     { name = "psutil", specifier = "==5.9.8" },
     { name = "pyarrow", specifier = ">=14.0.0" },
@@ -2522,6 +2524,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e1/54/a369868ed7a7f1ea5163030f4fc07d85d22d7a1d270560dab675188fb612/prometheus_client-0.21.0.tar.gz", hash = "sha256:96c83c606b71ff2b0a433c98889d275f51ffec6c5e267de37c7a2b5c9aa9233e", size = 78634, upload-time = "2024-09-20T15:24:05.597Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/84/2d/46ed6436849c2c88228c3111865f44311cff784b4aabcdef4ea2545dbc3d/prometheus_client-0.21.0-py3-none-any.whl", hash = "sha256:4fa6b4dd0ac16d58bb587c04b1caae65b8c5043e85f778f42f5f632f6af2e166", size = 54686, upload-time = "2024-09-20T15:24:04.115Z" },
+]
+
+[[package]]
+name = "prometheus-fastapi-instrumentator"
+version = "7.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "prometheus-client" },
+    { name = "starlette" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/69/6d/24d53033cf93826aa7857699a4450c1c67e5b9c710e925b1ed2b320c04df/prometheus_fastapi_instrumentator-7.1.0.tar.gz", hash = "sha256:be7cd61eeea4e5912aeccb4261c6631b3f227d8924542d79eaf5af3f439cbe5e", size = 20220, upload-time = "2025-03-19T19:35:05.351Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/27/72/0824c18f3bc75810f55dacc2dd933f6ec829771180245ae3cc976195dec0/prometheus_fastapi_instrumentator-7.1.0-py3-none-any.whl", hash = "sha256:978130f3c0bb7b8ebcc90d35516a6fe13e02d2eb358c8f83887cdef7020c31e9", size = 19296, upload-time = "2025-03-19T19:35:04.323Z" },
 ]
 
 [[package]]

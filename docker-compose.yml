@@ -1,0 +1,155 @@
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.19.0
+    container_name: nyc_taxi_mlflow
+    ports:
+      - "5000:5000"
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+      - --default-artifact-root=/mlflow/artifacts
+      - --serve-artifacts
+    volumes:
+      - ./mlflow_data:/mlflow
+    environment:
+      - MLFLOW_DISABLE_TELEMETRY=true
+      - MLFLOW_SERVER_ALLOWED_HOSTS=mlflow:*,localhost:*,127.0.0.1:*
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mlops_net
+    restart: unless-stopped
+
+  prefect:
+    image: prefecthq/prefect:3-latest
+    container_name: nyc_taxi_prefect
+    ports:
+      - "4200:4200"
+    command: [ "prefect", "server", "start", "--host", "0.0.0.0", "--port", "4200" ]
+    environment:
+      - PREFECT_SERVER_ANALYTICS_ENABLED=false
+      - DO_NOT_TRACK=1
+    volumes:
+      - prefect_data:/root/.prefect
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4200/api/health')" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mlops_net
+    restart: unless-stopped
+
+  fastapi:
+    build:
+      context: .
+      dockerfile: Dockerfile.serving
+    container_name: nyc_taxi_api
+    ports:
+      - "8000:8000"
+    environment:
+      - PROJECT_DIR=/app
+      - USE_MLFLOW=${USE_MLFLOW:-true}
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - MLFLOW_HTTP_REQUEST_TIMEOUT=5
+      - MLFLOW_HTTP_REQUEST_MAX_RETRIES=1
+      - MLFLOW_MODEL_NAME=${MLFLOW_MODEL_NAME:-nyc_taxi_demand}
+      - MLFLOW_MODEL_ALIAS=${MLFLOW_MODEL_ALIAS:-champion}
+      - PREFECT_API_URL=http://prefect:4200/api
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data
+    depends_on:
+      mlflow:
+        condition: service_healthy
+      prefect:
+        condition: service_healthy
+    networks:
+      - mlops_net
+    restart: unless-stopped
+
+  # On-demand worker container for training, promote, monitor, and Prefect flows
+  # Run with: docker compose --profile train run --rm trainer python monitor.py --year 2025
+  trainer:
+    profiles: [ "train" ]
+    build:
+      context: .
+      dockerfile: Dockerfile.train
+    container_name: nyc_taxi_trainer
+    environment:
+      - PROJECT_DIR=/app
+      - USE_MLFLOW=${USE_MLFLOW:-true}
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - PREFECT_API_URL=http://prefect:4200/api
+      - PREFECT_SERVER_ANALYTICS_ENABLED=false
+      - DO_NOT_TRACK=1
+      - GIT_PYTHON_REFRESH=quiet
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data
+      - ./src:/app/src
+    depends_on:
+      mlflow:
+        condition: service_started
+      prefect:
+        condition: service_started
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [ gpu ]
+    networks:
+      - mlops_net
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: nyc_taxi_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./src/mlops_nyc/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+    depends_on:
+      - fastapi
+    networks:
+      - mlops_net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: nyc_taxi_grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./src/mlops_nyc/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - mlops_net
+    restart: unless-stopped
+
+networks:
+  mlops_net:
+    driver: bridge
+
+volumes:
+  prefect_data:
+  prometheus_data:
+  grafana_data:
