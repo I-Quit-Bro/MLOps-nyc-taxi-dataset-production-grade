@@ -11,7 +11,7 @@ pipeline:
 
 paths:
   # Override anytime by setting the PROJECT_DIR environment variable
-  project_root: "C:/Users/lokes/Desktop/projects/MLOps_NYC"
+  project_root: "."
 
 data_sources:
   zone_lookup_url: "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv"
