@@ -11,7 +11,6 @@ HERE = Path(__file__).resolve().parent
 load_dotenv(dotenv_path=HERE / ".env" if (HERE / ".env").exists() else None)
 
 from prefect import flow, task
-
 from utils import get_paths, load_config
 
 DEFAULT_RETRAIN_COOLDOWN_HOURS = 24

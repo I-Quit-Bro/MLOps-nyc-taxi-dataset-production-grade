@@ -4,7 +4,8 @@ WORKDIR /app
 
 # Install runtime dependencies needed by FastAPI + XGBoost/LightGBM/CatBoost/DuckDB/MLflow
 COPY src/mlops_nyc/serving/requirements.txt /app/serving_requirements.txt
-RUN pip install --no-cache-dir -r /app/serving_requirements.txt
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+RUN uv pip install --system --no-cache -r /app/serving_requirements.txt
 
 # Copy only the lightweight code modules needed for serving
 COPY src/mlops_nyc/__init__.py /app/src/mlops_nyc/__init__.py
