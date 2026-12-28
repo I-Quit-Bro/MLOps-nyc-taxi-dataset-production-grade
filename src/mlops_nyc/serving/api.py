@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -8,7 +9,6 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import Counter, Gauge
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
-
 from service import ForecastService
 
 HERE = Path(__file__).resolve().parent
@@ -17,13 +17,33 @@ STATIC_DIR = HERE / "static"
 service = ForecastService()
 
 # Custom Prometheus metrics
-CHAMPION_LOADED = Gauge("champion_model_loaded", "1 if champion model is loaded, 0 otherwise")
-CHAMPION_HOLDOUT_WAPE = Gauge("champion_holdout_wape", "Holdout WAPE (%) of the loaded champion")
+MODEL_WAPE = Gauge("nyc_taxi_champion_wape_pct", "Champion holdout WAPE (%)")
+NAIVE_WAPE = Gauge("nyc_taxi_naive_wape_pct", "Naive 15m baseline WAPE (%)")
+MODEL_HEALTHY = Gauge(
+    "nyc_taxi_model_healthy", "1 if champion beats naive baseline, else 0"
+)
+DRIFT_DETECTED = Gauge(
+    "nyc_taxi_drift_detected", "1 if Evidently detected drift, else 0"
+)
+DRIFT_SHARE_MAX = Gauge(
+    "nyc_taxi_drift_share_max", "Max monthly drifted column share (0-1)"
+)
+DRIFT_THRESHOLD = Gauge(
+    "nyc_taxi_drift_share_threshold", "Configured drift share threshold"
+)
+CHAMPION_LOADED = Gauge(
+    "champion_model_loaded", "1 if champion model is loaded, 0 otherwise"
+)
+CHAMPION_HOLDOUT_WAPE = Gauge(
+    "champion_holdout_wape", "Holdout WAPE (%) of the loaded champion"
+)
 PREDICTIONS_TOTAL = Counter(
     "taxi_predictions_total",
     "Total number of forecast rows/slots returned",
     ["endpoint"],
 )
+
+_ARTIFACTS_DIR = Path(os.getenv("PROJECT_DIR", ".")) / "artifacts"
 
 
 def _sync_champion_gauges():
@@ -42,7 +62,9 @@ def _sync_champion_gauges():
 async def lifespan(app: FastAPI):
     try:
         meta = service.load_champion()
-        print(f"Loaded champion: {meta['run']} ({meta['flavor']}) from {service.source}")
+        print(
+            f"Loaded champion: {meta['run']} ({meta['flavor']}) from {service.source}"
+        )
     except Exception as exc:
         print(f"[Warning] Champion not loaded on startup: {exc}")
     _sync_champion_gauges()
@@ -128,7 +150,9 @@ def predict_zone(
     limit: int = Query(192, ge=16, le=3000),
 ):
     try:
-        res = service.predict_zone_history(zone=zone, year=year, month=month, limit=limit)
+        res = service.predict_zone_history(
+            zone=zone, year=year, month=month, limit=limit
+        )
         PREDICTIONS_TOTAL.labels(endpoint="predict_zone").inc(res["n_rows"])
         return res
     except FileNotFoundError as exc:
@@ -140,7 +164,10 @@ def predict_zone(
 @app.get("/predict/future")
 def predict_future(
     zone: int = Query(161, ge=1, le=263),
-    start: str | None = Query(None, description="ISO start date/time, e.g. 2026-01-01 (defaults to next 15m slot)"),
+    start: str | None = Query(
+        None,
+        description="ISO start date/time, e.g. 2026-01-01 (defaults to next 15m slot)",
+    ),
     days: int = Query(7, ge=1, le=31),
     lookback_weeks: int = Query(8, ge=1, le=12),
 ):

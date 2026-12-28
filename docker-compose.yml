@@ -196,6 +196,7 @@ services:
       - "9090:9090"
     volumes:
       - ./src/mlops_nyc/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./src/mlops_nyc/monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
       - prometheus_data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"

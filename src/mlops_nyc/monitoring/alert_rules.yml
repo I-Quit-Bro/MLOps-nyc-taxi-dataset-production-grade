@@ -1,0 +1,30 @@
+groups:
+  - name: nyc_taxi_mlops_alerts
+    interval: 30s
+    rules:
+      - alert: ModelDriftDetected
+        expr: nyc_taxi_drift_detected == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NYC Taxi data drift detected"
+          description: "Evidently drift summary flagged drift above the configured threshold."
+
+      - alert: ModelWapeWorseThanNaive
+        expr: nyc_taxi_model_healthy == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Champion model WAPE degraded below naive_15m baseline"
+          description: "Champion holdout WAPE is no longer beating the naive baseline."
+
+      - alert: FastAPIHighLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{handler="/predict"}[5m])) by (le)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High /predict p95 latency"
+          description: 'p95 latency on /predict is {{ printf "%.2f" $value }}s (above 0.50s for 5m).'
