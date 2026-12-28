@@ -1,6 +1,8 @@
 import argparse
+import json
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -10,11 +12,66 @@ load_dotenv(dotenv_path=HERE / ".env" if (HERE / ".env").exists() else None)
 
 from prefect import flow, task
 
+from utils import get_paths, load_config
+
+DEFAULT_RETRAIN_COOLDOWN_HOURS = 24
+
 
 def _run_cmd(cmd: list[str], check: bool = True) -> int:
     print(f"Running: {' '.join(cmd)}")
     res = subprocess.run(cmd, cwd=HERE, check=check)
     return res.returncode
+
+
+def _get_cooldown_hours() -> float:
+    return float(
+        load_config()
+        .get("monitor", {})
+        .get("retrain_cooldown_hours", DEFAULT_RETRAIN_COOLDOWN_HOURS)
+    )
+
+
+def _retrain_cooldown_active(
+    cooldown_hours: float | None = None,
+) -> tuple[bool, str]:
+    if cooldown_hours is None:
+        cooldown_hours = _get_cooldown_hours()
+
+    state_file = get_paths()["REPORTS"] / "last_retrain.json"
+    if not state_file.exists():
+        return False, "No previous retrain recorded."
+
+    try:
+        data = json.loads(state_file.read_text(encoding="utf-8"))
+        last_ts = datetime.fromisoformat(data["timestamp"])
+        if last_ts.tzinfo is None:
+            last_ts = last_ts.replace(tzinfo=timezone.utc)
+    except (json.JSONDecodeError, KeyError, ValueError):
+        return False, "Unreadable last_retrain.json; allowing retrain."
+
+    remaining = timedelta(hours=cooldown_hours) - (datetime.now(timezone.utc) - last_ts)
+    if remaining.total_seconds() > 0:
+        mins = int(remaining.total_seconds() // 60)
+        return (
+            True,
+            f"Cooldown active ({mins} min remaining; last retrain at {last_ts.isoformat()}).",
+        )
+    return False, f"Cooldown expired (last retrain at {last_ts.isoformat()})."
+
+
+def _record_retrain(reason: str = "drift_detected") -> Path:
+    state_file = get_paths()["REPORTS"] / "last_retrain.json"
+    state_file.write_text(
+        json.dumps(
+            {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "reason": reason,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return state_file
 
 
 @task(retries=1, retry_delay_seconds=10)
@@ -98,7 +155,12 @@ def nyc_taxi_flow(
         no_retrain=no_retrain,
     )
     if not healthy and not no_retrain:
+        cooldown_active, msg = _retrain_cooldown_active()
+        if cooldown_active:
+            print(f"Skipping retrain: {msg}")
+            return
         print("Monitor alerted degradation/drift — retraining...")
+        _record_retrain(reason="nyc_taxi_flow_drift")
         train_models(
             candidate=candidate,
             features=features,
@@ -113,7 +175,9 @@ def nyc_taxi_flow(
             dev=dev,
             no_retrain=True,
         ):
-            print("Still unhealthy after retrain — rolling back to @previous_champion...")
+            print(
+                "Still unhealthy after retrain — rolling back to @previous_champion..."
+            )
             if not rollback_champion(target_alias="previous_champion"):
                 print("@previous_champion failed — falling back to @default_safe...")
                 rollback_champion(target_alias="default_safe")
@@ -143,7 +207,12 @@ def monitor_flow(
         dev=dev,
     )
     if not healthy and auto_retrain:
+        cooldown_active, msg = _retrain_cooldown_active()
+        if cooldown_active:
+            print(f"Skipping scheduled retrain: {msg}")
+            return False
         print("Scheduled monitor detected drift/degradation — triggering retrain...")
+        _record_retrain(reason="scheduled_monitor_drift")
         train_models(candidate=candidate, features=features, dev=dev)
         promote_champion(dev=dev)
         healthy = monitor_champion(
@@ -155,7 +224,9 @@ def monitor_flow(
             no_retrain=True,
         )
         if not healthy:
-            print("Still unhealthy after retrain — rolling back to @previous_champion...")
+            print(
+                "Still unhealthy after retrain — rolling back to @previous_champion..."
+            )
             if not rollback_champion(target_alias="previous_champion"):
                 rollback_champion(target_alias="default_safe")
     return healthy
@@ -202,7 +273,9 @@ if __name__ == "__main__":
             auto_retrain=not args.no_retrain,
         )
     elif args.mode == "serve-monitor":
-        print(f"Serving scheduled Prefect deployment 'nyc-taxi-monitor-scheduled' (cron='{args.cron}')")
+        print(
+            f"Serving scheduled Prefect deployment 'nyc-taxi-monitor-scheduled' (cron='{args.cron}')"
+        )
         monitor_flow.serve(
             name="nyc-taxi-monitor-scheduled",
             cron=args.cron,

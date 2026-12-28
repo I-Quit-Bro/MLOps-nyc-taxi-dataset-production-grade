@@ -2074,7 +2074,7 @@ requires-dist = [
     { name = "jupyterlab-widgets", specifier = ">=3.0.17" },
     { name = "lightgbm", specifier = ">=4.5.0" },
     { name = "meteostat", specifier = "==1.6.5" },
-    { name = "mlflow", specifier = ">=3.19.0" },
+    { name = "mlflow", specifier = ">=3.0.0" },
     { name = "mlflow-tracing", specifier = ">=3.18.2" },
     { name = "numpy", specifier = ">=1.24.0" },
     { name = "optuna", specifier = ">=3.5.0" },

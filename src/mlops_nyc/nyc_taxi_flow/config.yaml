@@ -38,6 +38,7 @@ monitor:
   drift_ref_cap: 250000
   drift_cur_cap: 100000
   drift_share_threshold: 0.7
+  retrain_cooldown_hours: 24
 
 # Define each candidate ONCE — tuned overrides live in artifacts/models/tuned/<candidate>.json
 candidates:

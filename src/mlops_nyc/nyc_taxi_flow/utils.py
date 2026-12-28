@@ -72,13 +72,15 @@ def get_paths(cfg: dict | None = None) -> dict[str, Path]:
     if cfg is None:
         cfg = load_config()
 
+    repo_root = Path(__file__).resolve().parents[3]
     env_root = os.getenv("PROJECT_DIR")
     root_val = env_root or cfg.get("paths", {}).get("project_root")
-    project_root = (
-        Path(root_val).resolve()
-        if root_val
-        else Path(__file__).resolve().parent.parent
-    )
+
+    if not root_val or str(root_val).strip() == ".":
+        project_root = repo_root
+    else:
+        p = Path(root_val)
+        project_root = p.resolve() if p.is_absolute() else (repo_root / p).resolve()
 
     data_dir = project_root / "data"
     artifacts_dir = project_root / "artifacts"
